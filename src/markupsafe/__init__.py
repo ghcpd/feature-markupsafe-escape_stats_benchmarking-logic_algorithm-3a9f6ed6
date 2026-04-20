@@ -33,7 +33,9 @@ def _do_escape(
     tuple where *counts* maps each replaced character to the number of
     occurrences that were escaped.
     """
-    if isinstance(s, str):
+    # Only use the string fast path for real `str` objects. Proxy objects can
+    # spoof `__class__` to look like strings without implementing string APIs.
+    if type(s) is str:
         if with_stats:
             inner, counts = _escape_inner_with_stats(s)
             return Markup(inner), counts
