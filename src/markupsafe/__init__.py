@@ -33,17 +33,17 @@ def _do_escape(
     tuple where *counts* maps each replaced character to the number of
     occurrences that were escaped.
     """
-    if isinstance(s, str):
-        if with_stats:
-            inner, counts = _escape_inner_with_stats(s)
-            return Markup(inner), counts
-        return Markup(_escape_inner(s))
-
     if hasattr(s, "__html__"):
         rv = Markup(s.__html__())
         if with_stats:
             return rv, {}
         return rv
+
+    if issubclass(type(s), str):
+        if with_stats:
+            inner, counts = _escape_inner_with_stats(s)
+            return Markup(inner), counts
+        return Markup(_escape_inner(s))
 
     text = str(s)
     if with_stats:
