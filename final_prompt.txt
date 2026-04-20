@@ -1,0 +1,80 @@
+You are an expert software engineer working in a repository to fix a reported issue.
+
+Your task is to read the issue description, inspect the relevant source code, and implement the smallest correct patch.
+
+## Repository
+- Repo: pallets/markupsafe
+- Local repo: /tmp/bugbash_feature-markupsafe-escape_stats_benchmarking-logic_algorithm-3a9f6ed6_gpt-5.4_c7_ew_oc/repo  (read & edit files here)
+- Docker container: bugbash-3927be06  (test here, repo mounted at /repo)
+
+## Problem Statement
+## AttributeError when escaping proxy/wrapper objects after upgrade
+
+Hi, I just upgraded MarkupSafe and my Flask app started throwing `AttributeError` errors in templates where it worked fine before.
+
+We use a custom proxy pattern for context-local string values — basically wrapper objects that behave like strings in most contexts. After the upgrade, when Jinja2 tries to render a template containing one of these proxies, I get:
+
+```
+AttributeError: '...' object has no attribute 'replace'
+```
+
+Here's a minimal example that shows the problem:
+
+```python
+from markupsafe import escape
+
+class StringProxy:
+    __class__ = str
+
+    def __init__(self, val):
+        self._val = val
+
+    def __str__(self):
+        return self._val
+
+    def __html__(self):
+        return str(self)
+
+proxy = StringProxy("test")
+print(escape(proxy))  # Used to print Markup('test'), now crashes
+```
+
+The proxy has an `__html__` method so MarkupSafe should be using that, but something about the new version seems to be skipping it and trying to treat the proxy as a raw string instead. The result is that `.replace()` gets called on my proxy object which obviously doesn't have that method.
+
+This is blocking our production deployment. We can't easily downgrade because other dependencies in our stack need the newer version.
+
+I wonder if this is related to some Python version change in how string subclass detection works? Or maybe some internal optimization that changed the order in which things are checked?
+
+**Environment:**
+- Python 3.12.3, Linux
+- MarkupSafe from latest main branch
+- Flask 3.1 / Jinja2 3.1
+
+Is this a known regression? Happy to provide more details if needed.
+
+## Setup (if needed)
+```bash
+docker exec bugbash-3927be06 bash -c "cd /repo && pip install -e ."
+```
+
+## Testing
+Files are bind-mounted — edits in /tmp/bugbash_feature-markupsafe-escape_stats_benchmarking-logic_algorithm-3a9f6ed6_gpt-5.4_c7_ew_oc/repo are immediately visible
+in the container. No sync step is needed.
+```bash
+docker exec bugbash-3927be06 bash -c "cd /repo && python3 -m pytest tests/test_escape.py::test_proxy[markupsafe._native] tests/test_escape.py::test_proxy[markupsafe._speedups] tests/test_markupsafe.py::test_adding[markupsafe._native] tests/test_markupsafe.py::test_adding[markupsafe._speedups] tests/test_markupsafe.py::test_complex_custom_formatting[markupsafe._native] tests/test_markupsafe.py::test_complex_custom_formatting[markupsafe._speedups] tests/test_markupsafe.py::test_custom_formatting[markupsafe._native] tests/test_markupsafe.py::test_custom_formatting[markupsafe._speedups] tests/test_markupsafe.py::test_format[markupsafe._native] tests/test_markupsafe.py::test_format[markupsafe._speedups] -xvs"
+```
+
+## Workflow
+1. **Explore**: Read and explore the source code at /tmp/bugbash_feature-markupsafe-escape_stats_benchmarking-logic_algorithm-3a9f6ed6_gpt-5.4_c7_ew_oc/repo.
+   Do NOT read test files (anything under `tests/`, `test/`, or files starting with `test_`). Locate the bug from the issue description and source code logic, not from test expectations.
+2. **Root Cause**: Analyze the problem statement to identify the root cause.
+3. **Fix the Bug**: Edit the necessary files in /tmp/bugbash_feature-markupsafe-escape_stats_benchmarking-logic_algorithm-3a9f6ed6_gpt-5.4_c7_ew_oc/repo.
+4. **Validate**: Run tests to confirm your fix works and nothing else breaks:
+   docker exec bugbash-3927be06 bash -c "cd /repo && python3 -m pytest tests/test_escape.py::test_proxy[markupsafe._native] tests/test_escape.py::test_proxy[markupsafe._speedups] tests/test_markupsafe.py::test_adding[markupsafe._native] tests/test_markupsafe.py::test_adding[markupsafe._speedups] tests/test_markupsafe.py::test_complex_custom_formatting[markupsafe._native] tests/test_markupsafe.py::test_complex_custom_formatting[markupsafe._speedups] tests/test_markupsafe.py::test_custom_formatting[markupsafe._native] tests/test_markupsafe.py::test_custom_formatting[markupsafe._speedups] tests/test_markupsafe.py::test_format[markupsafe._native] tests/test_markupsafe.py::test_format[markupsafe._speedups] -xvs"
+5. **Iterate** until all tests pass.
+6. **Final Patch**: Run `cd /tmp/bugbash_feature-markupsafe-escape_stats_benchmarking-logic_algorithm-3a9f6ed6_gpt-5.4_c7_ew_oc/repo && git diff` to output the final patch.
+
+IMPORTANT:
+- Only modify files necessary to fix the bug.
+- Do NOT refactor or change unrelated code.
+- Ensure ALL existing tests still pass.
